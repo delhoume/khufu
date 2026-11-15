@@ -1,0 +1,7 @@
+._*
+.git
+.gitignore
+.DS_Store
+*.md
+attic/
+
