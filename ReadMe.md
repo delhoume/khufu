@@ -27,6 +27,7 @@ Usage: ./khufu OPTIONS
 ```
 
 - files in web folder are available through http
+- macOS `._*` metadata files are omitted from directory listings and the TIFF catalog
 - tiled (optionally pyramidal) TIFFs in TIFF folder are available though rest APIs:
   - `/info`returns a json description of available ids in TIFF folder
 

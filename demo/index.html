@@ -210,21 +210,21 @@
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const data = await response.json();
-                displayTiffFiles(data);
+                await displayTiffFiles(data);
             } catch (error) {
                 showError(`Failed to load TIFF files: ${error.message}`);
                 console.error(error);
             }
         }
 
-        function displayTiffFiles(data) {
+        async function displayTiffFiles(data) {
             const grid = document.getElementById('grid');
             const loading = document.getElementById('loading');
             const empty = document.getElementById('empty');
 
-            const files = Object.entries(data);
+            const ids = Object.keys(data);
 
-            if (files.length === 0) {
+            if (ids.length === 0) {
                 loading.style.display = 'none';
                 empty.style.display = 'block';
                 return;
@@ -232,20 +232,26 @@
 
             grid.innerHTML = '';
 
-            files.forEach(([id, info]) => {
-                const card = createCard(id, info);
-                grid.appendChild(card);
-            });
+            const cards = await Promise.all(ids.map(id => createCard(id)));
+            cards.forEach(card => grid.appendChild(card));
 
             loading.style.display = 'none';
             grid.style.display = 'grid';
         }
 
-        function createCard(id, info) {
+        async function createCard(id) {
+            const response = await fetch(`/info/${id}`);
+            if (!response.ok) {
+                throw new Error(`Could not load ${id}: HTTP ${response.status}`);
+            }
+            const info = await response.json();
+            if (!info || !Array.isArray(info.levels)) {
+                throw new Error(`Invalid metadata for ${id}`);
+            }
             const card = document.createElement('div');
             card.className = 'card';
 
-            const mainLevelindex = info.levels.findIndex(l => l.full) || 0;
+            const mainLevelindex = Math.max(0, info.levels.findIndex(l => l.full));
             const  mainLevel = info.levels[mainLevelindex];
             const width = mainLevel ? mainLevel.width : 'N/A';
             const height = mainLevel ? mainLevel.height : 'N/A';
