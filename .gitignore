@@ -10,3 +10,4 @@ bin/khufu
 khufu
 *.jpg
 ._*
+/temp
