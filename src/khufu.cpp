@@ -205,18 +205,18 @@ json buildList() {
 }
 
 // main url parse
-static void cb(struct mg_connection *c, int ev, void *ev_data) {
+static void cb_khufu(struct mg_connection *c, int ev, void *ev_data) {
   if (ev == MG_EV_ERROR) {
     printf("Error: %s", (char *)ev_data);
-  } else if (ev == MG_EV_HTTP_MSG) {
+  } else if (ev  == MG_EV_HTTP_MSG) {
     struct mg_http_message *hm = (struct mg_http_message *)ev_data;
     struct mg_str *host = mg_http_get_header(hm, "Host");
     if (host) {
-      // MG_DEBUG(( "%.*s", host->len, host->buf));    }
       struct mg_str uri = hm->uri;
       struct mg_str caps[5];
       uint64_t starttime = mg_millis();
       if (mg_match(uri, infoapi, caps)) {
+        MG_INFO(("rest api info"));
         auto j = buildList();
         auto cpp_string = j.dump();
         mg_http_reply(c, 200, "Content-Type: application/json\r\n", "%s\n",
@@ -228,7 +228,7 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
         mg_snprintf(filename, sizeof(filename), "%s/%s.tif", s_image_folder,
                     id);
 
-        MG_DEBUG(("%s", filename));
+  MG_INFO(("rest api fileinfo: %s", id));
 
         auto fili = getFileProperties(filename);
         mg_http_reply(c, 200, "Content-Type: application/json\r\n", "%s\n",
@@ -272,7 +272,7 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
           cbError(uri);
           return;
         }
-        MG_INFO(("tile request for %s: directory %d row %d column %d", id,
+        MG_INFO(("rest api tile request for %s: directory %d row %d column %d", id,
                  level, row, column));
         uLong signature = adler32(0, (const Bytef *)caps[0].buf, caps[0].len);
         TIFF *tifin;
@@ -392,7 +392,7 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
                     mem_size);
           mg_send(c, mem, mem_size);
           c->is_resp = 0;
-          MG_INFO(("     served %d bytes in %d ms", (int)mem_size,
+          MG_VERBOSE(("     served %d bytes in %d ms", (int)mem_size,
                    +(mg_millis() - starttime)));
           return;
         } else {
@@ -451,6 +451,7 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
         }
         // free(data);
       } else {
+          MG_INFO(("http request: %.*s", hm->uri.len, hm->uri.buf));  
         const struct mg_http_serve_opts optsroot = {.root_dir = s_root_folder,
                                                     .fs = &filtered_fs};
         mg_http_serve_dir(c, hm, &optsroot);
@@ -477,7 +478,7 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
     struct mg_mgr mgr;
     struct mg_connection *c;
     int i;
-    char *debug_level = NULL;
+    char *log_level = NULL;
 
     filtered_fs = mg_fs_posix;
     filtered_fs.ls = filtered_list;
@@ -491,7 +492,7 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
       } else if (strcmp(argv[i], "-p") == 0) {
         s_listening_port = atoi(argv[++i]);
       } else if (strcmp(argv[i], "-v") == 0) {
-        debug_level = argv[++i];
+        log_level = argv[++i];
       } else if (strcmp(argv[i], "-f") == 0) {
         strcpy(s_image_folder, argv[++i]);
       } else {
@@ -499,21 +500,21 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
       }
       // convert debug level to Mongoose log level
       // TODO: simple hash
-      if (debug_level == NULL) {
+      if (log_level == NULL) {
         s_log_level = MG_LL_INFO;
       } else {
-        if (strcmp(debug_level, "NONE") == 0) {
+        if (strcmp(log_level, "NONE") == 0) {
           s_log_level = MG_LL_NONE;
-        } else if (strcmp(debug_level, "ERROR") == 0) {
+        } else if (strcmp(log_level, "ERROR") == 0) {
           s_log_level = MG_LL_ERROR;
-        } else if (strcmp(debug_level, "INFO") == 0) {
+        } else if (strcmp(log_level, "INFO") == 0) {
           s_log_level = MG_LL_INFO;
-        } else if (strcmp(debug_level, "DEBUG") == 0) {
+        } else if (strcmp(log_level, "DEBUG") == 0) {
           s_log_level = MG_LL_DEBUG;
-        } else if (strcmp(debug_level, "VERBOSE") == 0) {
+        } else if (strcmp(log_level, "VERBOSE") == 0) {
           s_log_level = MG_LL_VERBOSE;
         } else {
-          fprintf(stderr, "Unknown log level: %s\n", debug_level);
+          fprintf(stderr, "Unknown log level: %s\n", log_level);
           usage(argv[0]);
         }
       }
@@ -533,13 +534,13 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
     // Initialise stuff
     signal(SIGINT, signal_handler);
     signal(SIGTERM, signal_handler);
-    mg_log_set(s_log_level);
+    
     mg_mgr_init(&mgr);
-
+mg_log_set(s_log_level);
     char url[100];
     mg_snprintf(url, sizeof(url), "http://%s:%d", s_listening_address,
                 s_listening_port);
-    if ((c = mg_http_listen(&mgr, url, cb, &mgr)) == NULL) {
+    if ((c = mg_http_listen(&mgr, url, cb_khufu, &mgr)) == NULL) {
       MG_ERROR(("Cannot listen on %s", url));
       exit(EXIT_FAILURE);
     }
