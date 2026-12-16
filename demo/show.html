@@ -32,8 +32,9 @@ body {
   const MAXLEVEL = +params.get("maxlevel") || 0;
 
 const port= url.port || PORT;
+const host = url.hostname || "localhost";
 console.log(`Khufu viewer: port=${url}`);
-const SERVER = `http://localhost:${port}`;
+const SERVER = `http://${host}:${port}`;
       var viewer = OpenSeadragon({
       id: "openseadragon1",
       prefixUrl: "images/",
