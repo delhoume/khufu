@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <signal.h>
 #include <time.h>
-#define MG_ENABLE_CUSTOM_LOG
+
 #include "mongoose.h"
 
 extern "C" {
@@ -113,7 +113,7 @@ bool KhufuCheckTile(int position, int numtiles) {
 }
 
 struct mg_str tileapi = mg_str("/tile/*/*/*/*");
-struct mg_str fileinfoapi = mg_str("/info/*");
+struct mg_str idinfoapi = mg_str("/info/*");
 struct mg_str infoapi = mg_str("/info");
 
 struct TIFFInfo {
@@ -216,19 +216,18 @@ static void cb_khufu(struct mg_connection *c, int ev, void *ev_data) {
       struct mg_str caps[5];
       uint64_t starttime = mg_millis();
       if (mg_match(uri, infoapi, caps)) {
-        MG_INFO(("rest api info"));
+        MG_INFO(("%M rest /info", mg_print_ip, c->rem));
         auto j = buildList();
         auto cpp_string = j.dump();
         mg_http_reply(c, 200, "Content-Type: application/json\r\n", "%s\n",
                       cpp_string.c_str());
-      } else if (mg_match(uri, fileinfoapi, caps)) {
+      } else if (mg_match(uri, idinfoapi, caps)) {
         char id[256];
         char filename[256]; 
         mg_snprintf(id, sizeof(id), "%.*s", caps[0].len, caps[0].buf);
         mg_snprintf(filename, sizeof(filename), "%s/%s.tif", s_image_folder,
                     id);
-
-  MG_INFO(("rest api fileinfo: %s", id));
+        MG_INFO(("%M rest /info/id=%s", mg_print_ip, c->rem, id));
 
         auto fili = getFileProperties(filename);
         mg_http_reply(c, 200, "Content-Type: application/json\r\n", "%s\n",
@@ -272,13 +271,12 @@ static void cb_khufu(struct mg_connection *c, int ev, void *ev_data) {
           cbError(uri);
           return;
         }
-        MG_INFO(("rest api tile request for %s: directory %d row %d column %d", id,
+        MG_INFO(("%M rest /tile/id=%s/level=%d/row=%d/column=%d", mg_print_ip, c->rem, id,
                  level, row, column));
         uLong signature = adler32(0, (const Bytef *)caps[0].buf, caps[0].len);
         TIFF *tifin;
         if (signature != cache.signature) {
           TIFFClose(cache.tifin);
-
           TIFFOpenOptions *opts = TIFFOpenOptionsAlloc();
           tifin = TIFFOpenExt(filename, "r", opts);
           TIFFOpenOptionsFree(opts);
@@ -451,7 +449,7 @@ static void cb_khufu(struct mg_connection *c, int ev, void *ev_data) {
         }
         // free(data);
       } else {
-          MG_INFO(("http request: %.*s", hm->uri.len, hm->uri.buf));  
+          MG_INFO(("%M http %.*s", mg_print_ip, c->rem, hm->uri.len, hm->uri.buf));  
         const struct mg_http_serve_opts optsroot = {.root_dir = s_root_folder,
                                                     .fs = &filtered_fs};
         mg_http_serve_dir(c, hm, &optsroot);
